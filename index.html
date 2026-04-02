@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>SDR Dashboard — IA Llamadas</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#0f1117;color:#e2e8f0;font-size:13px;min-height:100vh}
+/* ── UPLOAD SCREEN ── */
+#upload-screen{position:relative;overflow:hidden;background:#08080e}
+.upload-bg-glow{position:absolute;top:50%;left:50%;transform:translate(-50%,-60%);width:700px;height:500px;background:radial-gradient(ellipse at center,#4f52cc1a 0%,#5b5ef40a 35%,transparent 65%);pointer-events:none}
+.upload-bg-glow2{position:absolute;bottom:-100px;right:10%;width:400px;height:400px;background:radial-gradient(ellipse at center,#1da97214 0%,transparent 60%);pointer-events:none}
+.upload-content{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;padding:48px 24px}
+.plinng-logo{display:flex;align-items:center;gap:10px;margin-bottom:44px}
+.plinng-logo img{height:32px;width:auto}
+.plinng-tag{font-size:10px;font-weight:600;color:#5b5ef4;background:#5b5ef40f;border:1px solid #5b5ef428;padding:3px 10px;border-radius:20px;letter-spacing:.8px;text-transform:uppercase}
+.upload-card{position:relative;background:#0d0d17;border:1px solid #1e1e30;border-radius:20px;padding:44px 52px;text-align:center;max-width:490px;width:100%;transition:border-color .25s;box-shadow:0 0 0 1px #ffffff05,0 32px 64px #00000066}
+.upload-card::before{content:"";position:absolute;top:0;left:50%;transform:translateX(-50%);width:60%;height:1px;background:linear-gradient(90deg,transparent,#5b5ef455,transparent)}
+.upload-card.dragover{border-color:#5b5ef4;box-shadow:0 0 0 1px #5b5ef433,0 0 40px #5b5ef418}
+.upload-icon-wrap{display:flex;align-items:center;justify-content:center;margin-bottom:20px}
+.upload-title{font-size:21px;font-weight:700;color:#f0f0f8;margin-bottom:10px;letter-spacing:-0.3px}
+.upload-sub{font-size:14px;color:#6b6b8a;margin-bottom:28px;line-height:1.65;max-width:360px;margin-left:auto;margin-right:auto}
+.upload-btn{background:#5b5ef4;color:#fff;border:none;padding:13px 26px;border-radius:11px;font-size:14px;font-weight:600;cursor:pointer;transition:all .2s;display:inline-flex;align-items:center;box-shadow:0 4px 24px #5b5ef433}
+.upload-btn:hover{background:#4a4ddd;transform:translateY(-1px);box-shadow:0 6px 32px #5b5ef455}
+.upload-btn:active{transform:translateY(0)}
+#file-input{display:none}
+.upload-divider{display:flex;align-items:center;gap:12px;margin:20px 0}
+.upload-divider::before,.upload-divider::after{content:"";flex:1;height:1px;background:#1e1e30}
+.upload-divider span{white-space:nowrap;color:#3a3a55;font-size:12px}
+.upload-note{font-size:12px;color:#3a3a55;margin-top:4px;line-height:1.9}
+.hs-link{color:#ff7a59;text-decoration:none;display:inline-flex;align-items:center;font-weight:600;transition:color .15s}
+.hs-link:hover{color:#ff9a7a}
+.upload-features{display:flex;gap:12px;margin-top:28px;max-width:490px;width:100%;flex-wrap:wrap}
+.feat{display:flex;align-items:flex-start;gap:10px;background:#0d0d1799;border:1px solid #1a1a28;border-radius:12px;padding:12px 14px;flex:1;min-width:130px}
+.feat-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;margin-top:5px}
+.feat-dot.purple{background:#5b5ef4}.feat-dot.teal{background:#1da972}.feat-dot.orange{background:#ff7a59}
+.feat-title{font-size:12px;font-weight:600;color:#c0c0d8;margin-bottom:2px}
+.feat-sub{font-size:11px;color:#3a3a55;line-height:1.4}
+.progress-card{background:#0d0d17;border-color:#1e1e30;border:1px solid #2d3748;border-radius:20px;padding:48px 64px;text-align:center;max-width:400px;width:100%;box-shadow:0 24px 48px #00000044}
+.progress-title{font-size:18px;font-weight:700;color:#fff;margin-bottom:8px}
+.progress-sub{font-size:13px;color:#718096;margin-bottom:28px}
+.progress-bar-wrap{background:#0f1117;border-radius:20px;height:6px;overflow:hidden}
+.progress-bar{background:linear-gradient(90deg,#5b5ef4,#1da972);background-size:200% 100%;height:100%;border-radius:20px;transition:width .3s;width:0%}
+.progress-label{font-size:12px;color:#4a5568;margin-top:12px}
+/* ── DASHBOARD ── */
+#dashboard{display:none}
+.hdr{background:linear-gradient(135deg,#1a1d2e,#16213e);border-bottom:1px solid #2d3748;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.hdr h1{font-size:16px;font-weight:700;color:#fff;display:flex;align-items:center;gap:10px}
+.badge{background:#e53e3e;color:#fff;font-size:10px;font-weight:700;padding:3px 8px;border-radius:20px}
+.hdr-right{display:flex;align-items:center;gap:10px}
+.reload-btn{background:#1a1d2e;border:1px solid #2d3748;color:#a0aec0;font-size:11px;font-weight:600;padding:5px 12px;border-radius:8px;cursor:pointer}
+.reload-btn:hover{border-color:#4a5568;color:#e2e8f0}
+.file-info{font-size:11px;color:#4a5568}
+.stats{display:flex;gap:10px;padding:14px 24px;background:#131722;border-bottom:1px solid #1e2535;flex-wrap:wrap}
+.sc{background:#1a1d2e;border:1px solid #2d3748;border-radius:9px;padding:12px 16px;flex:1;min-width:100px;cursor:pointer;transition:all .15s;user-select:none}
+.sc:hover{transform:translateY(-1px);border-color:#4a5568}.sc.active{border-width:2px}
+.sc.cv{border-color:#38a16944;background:#0a1a10}.sc.cv.active{border-color:#38a169}
+.sc.cc{border-color:#e53e3e44;background:#1f0e0e}.sc.cc.active{border-color:#e53e3e}
+.sc.cw{border-color:#d69e2e44;background:#1a160a}.sc.cw.active{border-color:#d69e2e}
+.sc.cp{border-color:#805ad544;background:#110a1f}.sc.cp.active{border-color:#805ad5}
+.sc.ct{border-color:#31748f44;background:#071519}.sc.ct.active{border-color:#31748f}
+.sc.cn.active{border-color:#718096}
+.sl{font-size:10px;color:#718096;text-transform:uppercase;letter-spacing:.6px;margin-bottom:4px}
+.sv{font-size:24px;font-weight:800;line-height:1}
+.cv .sv{color:#68d391}.cc .sv{color:#fc8181}.cw .sv{color:#f6e05e}.cn .sv{color:#90cdf4}.cp .sv{color:#b794f4}.ct .sv{color:#76c7e0}
+.ss{font-size:10px;color:#4a5568;margin-top:3px}
+.tb{display:flex;gap:7px;padding:11px 24px;background:#0f1117;border-bottom:1px solid #1e2535;flex-wrap:wrap;align-items:center}
+.fb{background:#1a1d2e;border:1px solid #2d3748;color:#a0aec0;font-size:11px;font-weight:600;padding:5px 12px;border-radius:20px;cursor:pointer;white-space:nowrap}
+.fb:hover{border-color:#4a5568;color:#e2e8f0}
+.fb.act{background:#3182ce;border-color:#3182ce;color:#fff}
+.fb.fc.act{background:#e53e3e;border-color:#e53e3e}
+.fb.fw.act{background:#d69e2e;border-color:#d69e2e;color:#111}
+.fb.fs.act{background:#38a169;border-color:#38a169}
+.fb.fp.act{background:#805ad5;border-color:#805ad5}
+.fb.ft.act{background:#31748f;border-color:#31748f}
+.sw{margin-left:auto;display:flex;gap:8px;align-items:center}
+.si{background:#1a1d2e;border:1px solid #2d3748;color:#e2e8f0;font-size:12px;padding:5px 12px;border-radius:7px;outline:none;width:190px}
+.si:focus{border-color:#3182ce}
+.cl{font-size:11px;color:#4a5568;white-space:nowrap}
+.tw{overflow-x:auto;padding:0 24px 40px}
+table{width:100%;border-collapse:collapse;margin-top:13px}
+th{text-align:left;font-size:10px;font-weight:700;color:#4a5568;text-transform:uppercase;letter-spacing:.5px;padding:8px 11px;border-bottom:1px solid #1e2535;white-space:nowrap;background:#0f1117;position:sticky;top:0;z-index:1}
+td{padding:8px 11px;border-bottom:1px solid #1a1d2e;vertical-align:top}
+tr.contact-row:hover td{background:#131722;cursor:pointer}
+tr.rc td:first-child{border-left:3px solid #e53e3e}
+tr.rw td:first-child{border-left:3px solid #d69e2e}
+tr.rs td:first-child{border-left:3px solid #38a169}
+tr.rtc td:first-child{border-left:3px solid #31748f55}
+tr.rn td:first-child{border-left:3px solid #2d374855}
+tr.rrc td:first-child{border-left:3px solid #9b3a3a66}
+tr.call-detail-row td{background:#0a0c14;border-bottom:1px solid #1a1d2e}
+tr.call-detail-row.hidden{display:none}
+.sb{display:inline-block;font-size:10px;font-weight:700;padding:2px 7px;border-radius:10px;white-space:nowrap;margin-bottom:3px}
+.sb.AGENDADA{background:#22543d33;color:#68d391;border:1px solid #38a16955}
+.sb.OPORTUNIDAD_PERDIDA{background:#9b2c2c33;color:#fc8181;border:1px solid #e53e3e55}
+.sb.A_REVISAR{background:#7b5c0833;color:#f6e05e;border:1px solid #d69e2e55}
+.sb.CONTESTADOR{background:#07151933;color:#76c7e0;border:1px solid #31748f55}
+.sb.SIN_INTERES,.sb.SIN_RESPUESTA{background:#1a1d2e;color:#718096;border:1px solid #2d3748}
+.sb.RECHAZO_CLARO{background:#2d1515;color:#e07676;border:1px solid #9b3a3a66}
+.opp{display:inline-block;font-size:9px;font-weight:700;padding:1px 6px;border-radius:8px;white-space:nowrap;margin-right:3px}
+.opp.High{background:#9b2c2c33;color:#fc8181;border:1px solid #e53e3e44}
+.opp.Medium{background:#7b5c0833;color:#f6e05e;border:1px solid #d69e2e44}
+.opp.Low{background:#1a1d2e;color:#4a5568;border:1px solid #2d3748}
+.attempts-pill{display:inline-flex;align-items:center;justify-content:center;border:1px solid #2d3748;font-size:11px;font-weight:700;border-radius:20px;padding:3px 9px;white-space:nowrap}
+.attempts-pill.a1{color:#718096;background:#1a1d2e}
+.attempts-pill.a2{border-color:#3182ce55;color:#90cdf4;background:#0d1929}
+.attempts-pill.a3{border-color:#d69e2e55;color:#f6e05e;background:#1a160a}
+.attempts-pill.a4{border-color:#e53e3e55;color:#fc8181;background:#1f0e0e}
+.attempts-mini{display:flex;gap:3px;margin-top:4px;flex-wrap:wrap;align-items:flex-end}
+.dot{width:7px;height:7px;border-radius:50%;display:inline-block;flex-shrink:0}
+.dot.AGENDADA{background:#38a169}.dot.OPORTUNIDAD_PERDIDA{background:#e53e3e}
+.dot.A_REVISAR{background:#d69e2e}.dot.CONTESTADOR{background:#31748f}
+.dot.SIN_INTERES{background:#4a5568}.dot.RECHAZO_CLARO{background:#9b3a3a}.dot.SIN_RESPUESTA{background:#2d3748;border:1px solid #4a5568}
+.cn2{font-weight:600;color:#e2e8f0;font-size:12px}
+.ce{font-size:10px;color:#718096}.cco{font-size:10px;color:#a0aec0;margin-top:1px}.cd{font-size:10px;color:#4a5568;margin-top:1px}
+.sdr-box{font-size:11px;font-weight:600;border-radius:5px;padding:5px 8px;line-height:1.4}
+.sdr-box.OPORTUNIDAD_PERDIDA{background:#1f0e0e;border:1px solid #e53e3e44;color:#feb2b2}
+.sdr-box.A_REVISAR{background:#1a160a;border:1px solid #d69e2e44;color:#faf089}
+.sdr-box.AGENDADA{background:#0a1a10;border:1px solid #38a16944;color:#9ae6b4}
+.sdr-box.CONTESTADOR{background:#071519;border:1px solid #31748f44;color:#76c7e0}
+.sdr-box.SIN_INTERES,.sdr-box.SIN_RESPUESTA,.sdr-box.RECHAZO_CLARO{background:#1a1d2e;border:1px solid #2d3748;color:#718096}
+.expand-btn{background:none;border:none;color:#4a5568;font-size:11px;cursor:pointer;padding:0;margin-top:3px;display:flex;align-items:center;gap:3px}
+.expand-btn:hover{color:#a0aec0}
+.call-detail-inner{padding:8px 12px}
+.call-item{background:#131722;border:1px solid #1e2535;border-radius:7px;padding:9px 13px;margin-bottom:5px}
+.call-item:last-child{margin-bottom:0}
+.call-item-header{display:flex;align-items:center;gap:7px;margin-bottom:5px;flex-wrap:wrap}
+.call-date{font-size:11px;color:#718096}
+.call-dur{background:#1a1d2e;border:1px solid #2d3748;color:#90cdf4;font-size:10px;font-weight:600;padding:1px 6px;border-radius:8px}
+.fail-box{font-size:11px;color:#fc8181;background:#1f0e0e;border:1px solid #e53e3e33;border-radius:5px;padding:4px 8px;margin:4px 0;line-height:1.4}
+.sig{display:inline-block;font-size:10px;padding:2px 6px;border-radius:7px;margin:2px 2px 2px 0;background:#2a436522;color:#90cdf4;border:1px solid #3182ce33}
+.cprev{font-size:11px;color:#718096;line-height:1.5}
+.ctbtn{background:none;border:none;color:#3182ce;font-size:10px;cursor:pointer;margin-top:3px;display:block;text-decoration:underline;padding:0}
+.cful{display:none;white-space:pre-wrap;font-size:10px;color:#a0aec0;line-height:1.55;max-height:200px;overflow-y:auto;background:#0a0c10;border:1px solid #1e2535;border-radius:5px;padding:9px;margin-top:4px}
+.alb{display:inline-flex;align-items:center;gap:3px;font-size:10px;font-weight:600;padding:2px 7px;border-radius:5px;text-decoration:none;white-space:nowrap}
+.lhs{background:#ff7a5922;color:#ff7a59;border:1px solid #ff7a5944}
+.lel{background:#5a67d822;color:#90cdf4;border:1px solid #5a67d844}
+.lct{background:#805ad522;color:#b794f4;border:1px solid #805ad544}
+.mejbox{font-size:10px;color:#a0aec0;border-left:2px solid #d69e2e55;padding-left:6px;margin-top:3px;line-height:1.4}
+.nc-tag{font-size:10px;color:#76c7e0;background:#07151933;border:1px solid #31748f33;border-radius:6px;padding:1px 6px;margin-top:3px;display:inline-block}
+.es{text-align:center;padding:50px;color:#4a5568}
+::-webkit-scrollbar{width:5px;height:5px}::-webkit-scrollbar-track{background:#0f1117}
+::-webkit-scrollbar-thumb{background:#2d3748;border-radius:3px}
+</style>
+</head>
+<body>
+
+<!-- UPLOAD SCREEN -->
+<div id="upload-screen">
+  <div class="upload-bg-glow"></div>
+  <div class="upload-bg-glow2"></div>
+  <div class="upload-content">
+    <div class="plinng-logo">
+      <img src="https://app.plinng.com/assets/images/Logo.png" alt="plinng" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+      <span style="display:none;font-size:22px;font-weight:800;color:#f0f0f8;letter-spacing:-0.5px">plinng</span>
+      <span class="plinng-tag">SDR Dashboard</span>
+    </div>
+
+    <div class="upload-card" id="drop-zone">
+      <div class="upload-icon-wrap">
+        <svg width="44" height="44" viewBox="0 0 44 44" fill="none">
+          <rect width="44" height="44" rx="13" fill="#5b5ef4" fill-opacity="0.12"/>
+          <path d="M22 13v14M22 13l-5 5M22 13l5 5" stroke="#5b5ef4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M13 29v2a2 2 0 002 2h14a2 2 0 002-2v-2" stroke="#5b5ef4" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <h2 class="upload-title">Analiza tus llamadas de IA</h2>
+      <p class="upload-sub">Detecta oportunidades perdidas, errores del agente y contactos a priorizar. Procesado en tu navegador.</p>
+      <button class="upload-btn" id="upload-btn">
+        <svg width="15" height="15" viewBox="0 0 15 15" fill="none" style="margin-right:7px;flex-shrink:0">
+          <path d="M7.5 2v9M7.5 2L4 5.5M7.5 2L11 5.5M2 10.5v1a1.5 1.5 0 001.5 1.5h8A1.5 1.5 0 0013 11.5v-1" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        Seleccionar CSV de HubSpot
+      </button>
+      <input type="file" id="file-input" accept=".csv">
+      <div class="upload-divider"><span>o arrastra el archivo aqui</span></div>
+      <div class="upload-note">
+        <a href="https://app-eu1.hubspot.com/contacts/25808060/objects/0-48/views/153353554/list?noprefetch=" target="_blank" class="hs-link">
+          <svg width="11" height="11" viewBox="0 0 11 11" fill="none" style="margin-right:4px">
+            <path d="M1 5.5h9M5.5 1l4.5 4.5L5.5 10" stroke="#ff7a59" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          Exportar llamadas desde HubSpot &rarr;
+        </a>
+        <br>Descarga el CSV y c&aacute;rgalo aqui.
+      </div>
+    </div>
+
+    <div class="upload-features">
+      <div class="feat"><div class="feat-dot purple"></div><div><div class="feat-title">Oportunidades perdidas</div><div class="feat-sub">Leads con inter&eacute;s que la IA no cerr&oacute;</div></div></div>
+      <div class="feat"><div class="feat-dot teal"></div><div><div class="feat-title">Errores de flujo</div><div class="feat-sub">Bugs, bucles y fallos del agente</div></div></div>
+      <div class="feat"><div class="feat-dot orange"></div><div><div class="feat-title">Contestadores</div><div class="feat-sub">Identificados autom&aacute;ticamente</div></div></div>
+    </div>
+  </div>
+</div>
+<!-- PROGRESS SCREEN -->
+<div id="progress-screen">
+  <div class="progress-card">
+    <div class="progress-title">Analizando llamadas...</div>
+    <div class="progress-sub" id="progress-sub">Leyendo archivo CSV</div>
+    <div class="progress-bar-wrap"><div class="progress-bar" id="progress-bar"></div></div>
+    <div class="progress-label" id="progress-label">0%</div>
+  </div>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboard">
+  <div class="hdr">
+    <h1>SDR Dashboard <span class="badge" id="hdr-badge">IA Llamadas</span></h1>
+    <div class="hdr-right">
+      <span class="file-info" id="file-info"></span>
+      <button class="reload-btn" id="reload-btn">↺ Cargar otro CSV</button>
+    </div>
+  </div>
+  <div class="stats" id="stats"></div>
+  <div class="tb">
+    <button class="fb act" data-f="all">Todos</button>
+    <button class="fb fs" data-f="AGENDADA">Agendadas</button>
+    <button class="fb fc" data-f="OPORTUNIDAD_PERDIDA">Oportunidades perdidas</button>
+    <button class="fb fw" data-f="A_REVISAR">A revisar</button>
+    <button class="fb fc" data-f="high">Solo High</button>
+    <button class="fb fp" data-f="multi">3+ intentos</button>
+    <button class="fb ft" data-f="CONTESTADOR">Contestador</button>
+    <button class="fb" data-f="RECHAZO_CLARO">🚫 Rechazo claro</button>
+    <button class="fb" data-f="SIN_INTERES">Sin interes</button>
+    <button class="fb" data-f="SIN_RESPUESTA">Sin respuesta</button>
+    <div class="sw">
+      <input class="si" type="text" id="srch" placeholder="Buscar contacto o empresa...">
+      <span class="cl" id="clbl"></span>
+    </div>
+  </div>
+  <div class="tw">
+    <table>
+      <thead><tr>
+        <th style="width:160px">Contacto</th>
+        <th style="width:110px">Intentos</th>
+        <th style="width:145px">Mejor estado</th>
+        <th style="width:220px">Accion SDR</th>
+        <th>Ultima llamada (clic para ver todas)</th>
+        <th style="width:90px">Links</th>
+      </tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+    <div class="es" id="empty" style="display:none">Sin resultados</div>
+  </div>
+</div>
+
+<script>
+var SO={OPORTUNIDAD_PERDIDA:0,A_REVISAR:1,AGENDADA:2,SIN_INTERES:3,RECHAZO_CLARO:4,SIN_RESPUESTA:5,CONTESTADOR:6};
+var OO={High:0,Medium:1,Low:2};
+
+// ═══════════════════════════════════════════════════════
+// ANALYSIS ENGINE — SDR IA LLAMADAS
+// Definitions:
+//   AGENDADA         : Día y hora confirmados + confirmación enviada al correo
+//   OPORTUNIDAD_PERDIDA: Lead mostró interés real — un SDR humano lo habría cerrado
+//   A_REVISAR        : Error en el flujo de la IA o fallo de comunicación (no llega a agendar)
+//   SIN_INTERES      : Rechazo claro o sin engagement
+//   SIN_RESPUESTA    : No contesta (no es contestador automático)
+//   CONTESTADOR      : Buzón de voz / contestador automático detectado
+// ═══════════════════════════════════════════════════════
+
+function getConv(notes) {
+  return (notes||'').replace(/Link de la llamada:[\s\S]*?DURACIÓN:.*?segundos.*?\n-+\n\n/m,'').trim();
+}
+function getUserText(conv) {
+  var m = conv.match(/USER:([\s\S]*?)(?=\nAGENT:|\s*$)/gm) || [];
+  return m.map(function(x){return x.replace(/^USER:/,'');}).join(' ').toLowerCase();
+}
+function getAgentText(conv) {
+  var m = conv.match(/AGENT:([\s\S]*?)(?=\nUSER:|\s*$)/gm) || [];
+  return m.map(function(x){return x.replace(/^AGENT:/,'');}).join(' ').toLowerCase();
+}
+function inc(text, pats) {
+  for(var i=0;i<pats.length;i++) if(text.indexOf(pats[i])>=0) return true;
+  return false;
+}
+function extractSignals(conv) {
+  var out=[], lines=conv.split('\n');
+  for(var i=0;i<lines.length;i++){
+    if(lines[i].indexOf('USER:')===0){
+      var c=lines[i].substring(5).trim(), cl=c.toLowerCase();
+      if(c.length>8 && inc(cl,['interes','precio','cu\u00e1nto','cu\u00e9ntame','c\u00f3mo funciona',
+        'qu\u00e9 incluye','qu\u00e9 hac\u00e9is','me gustar\u00eda','quiero','reuni\u00f3n','agend',
+        'ma\u00f1ana','ll\u00e1mame','suena bien','me mola','muy \u00fatil','convence','dime m\u00e1s',
+        'qu\u00e9 precio','quiero conocer','quiero saber'])){
+        if(out.indexOf(c.substring(0,100))<0) out.push(c.substring(0,100));
+        if(out.length>=3) break;
+      }
+    }
+  }
+  return out;
+}
+
+function isContestador(conv, dur) {
+  var ut=getUserText(conv);
+  var digits=(ut.match(/\b(uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|cero)\b/g)||[]).length;
+  var density=digits/Math.max(ut.split(/\s+/).length,1);
+  return inc(ut,[
+    'buz\u00f3n','buzon','no est\u00e1 disponible','deje su mensaje',
+    'despu\u00e9s de la se\u00f1al','despu\u00e9s del tono','pulse uno','pulse dos',
+    'para escuchar su mensaje','para enviarlo','para volver a grabarlo',
+    'motivo de la llamada','comprobar\u00e9 si esta persona',
+    'llamada autom\u00e1tica','no est\u00e1 disponible en este momento',
+    'contestador autom\u00e1tico','la persona a la que llama',
+    'la persona a la que est\u00e1s llamando',
+    'deja tu mensaje','no estamos disponibles','no podemos atender',
+    'fuera de cobertura','apagado o fuera','en estos momentos no','lleno, por lo que no'
+  ]) || (density>0.3 && dur<15);
+}
+
+function analyzeCall(row) {
+  var notes  = row['Notas de la llamada']||'';
+  var conv   = getConv(notes);
+  var dm     = notes.match(/DURACI\u00d3N: (\d+) segundos/);
+  var dur    = dm ? parseInt(dm[1]) : 0;
+  var ut     = getUserText(conv);
+  var at     = getAgentText(conv);
+  var nAgent = (conv.match(/AGENT:/g)||[]).length;
+  var nUser  = (conv.match(/USER:/g)||[]).length;
+
+  // ── CONTESTADOR ──
+  if(isContestador(conv, dur))
+    return {status:'CONTESTADOR',opp:'Low',potential:'No',
+      motivo:'Contestador autom\u00e1tico o buz\u00f3n de voz',iaFail:'N/A',
+      sdr:'Reintentar en franja diferente o enviar email',signals:[],
+      mejora:'Variar horario; tras 3 contestadores seguidos cambiar a email',conv:conv,dur:dur};
+
+  // ── AGENDADA: día + hora acordados + confirmación enviada ──
+  var bookedConfirmed = inc(at,[
+    'he reservado','ya he reservado','reservado tu videollamada',
+    'confirmaci\u00f3n al correo','ya est\u00e1 confirmada','te enviamos la confirmaci\u00f3n',
+    'ya agend\u00e9 tu reuni\u00f3n','ya te envi\u00e9 la confirmaci\u00f3n','queda reservado para ti']);
+  if(bookedConfirmed)
+    return {status:'AGENDADA',opp:'Low',potential:'S\u00ed',
+      motivo:'D\u00eda y hora acordados, confirmaci\u00f3n enviada',iaFail:'N/A',
+      sdr:'Confirmar asistencia y preparar demo',signals:extractSignals(conv),
+      mejora:'Enviar recordatorio 24h antes con agenda',conv:conv,dur:dur};
+
+  // ── SIN RESPUESTA: no contesta (no es contestador) ──
+  if(dur<8 && nUser<=1)
+    return {status:'SIN_RESPUESTA',opp:'Low',potential:'Dudoso',
+      motivo:'No responde',iaFail:'N/A',
+      sdr:'Reintentar en otra franja horaria',signals:[],
+      mejora:'Variar horario; tras 3 intentos enviar email',conv:conv,dur:dur};
+
+  // ── Helpers ──
+  var hardNo = inc(ut,[
+    'no me interesa','no quiero','no necesito','no hace falta',
+    'no me llam\u00e9is m\u00e1s','ya no me interesa','ni hoy ni nunca',
+    'no tengo negocio','busco trabajo','no tengo ning\u00fan negocio',
+    'no tengo nada','no me llames m\u00e1s','no volv\u00e1is a llamar',
+    'no me interesa nada','no estoy interesado']);
+
+  // INTERÉS REAL DEL LEAD (señales explícitas en boca del usuario)
+  // Un SDR humano habría cerrado si el lead dice alguna de estas frases
+  var realInterest = inc(ut,[
+    // Pide más info activamente
+    'cu\u00e9ntame m\u00e1s','expl\u00edcame','qu\u00e9 incluye','c\u00f3mo funciona',
+    'qu\u00e9 hac\u00e9is','qu\u00e9 ofrec\u00e9is','dime m\u00e1s','quiero saber m\u00e1s',
+    'quiero conocer','quiero saber','quiero m\u00e1s informaci\u00f3n',
+    // Valora el servicio
+    'me interesa','s\u00ed me interesa','puede ser interesante','suena bien',
+    'me parece bien','me parece interesante','me mola','muy \u00fatil',
+    'me lo puedo plantear','podr\u00eda interesarme','s\u00ed me interesar\u00eda',
+    // Pregunta precio (quiere avanzar, solo le falta el precio)
+    'cu\u00e1nto cuesta','qu\u00e9 vale','cu\u00e1nto es','qu\u00e9 precio','tarifa',
+    'cu\u00e1nto cobr\u00e1is','cu\u00e1nto me costar\u00eda','es de pago','planes',
+    // Quiere hablar con persona / gestor (intent real)
+    'quiero hablar con un gestor','quiero hablar con una persona','p\u00e1same con alguien',
+    'me interesa la herramienta','si me convence','a ver si me convence',
+    'quiero que lo revises','quiero que me digas c\u00f3mo',
+    // Habla de su negocio con detail (engagement activo)
+    'tenemos una empresa','somos una empresa','mi negocio es',
+    'facility service','tengo dos negocios','redes sociales','instagram','google maps',
+    'quiero comenzar un negocio','quiero mejorar',
+    // Business engagement context
+    'que utilizamos','que usamos','que tenemos','que gestiono','que llevamos',
+    'somos una empresa','tenemos una empresa','mi negocio tiene',
+    'quiero que lo revises','quiero que me digas c\u00f3mo'
+  ]) && !hardNo;
+
+  // SEÑALES DE RESCHEDULE (quería hablar pero no era momento)
+  var rescheduleExplicit = !hardNo && !inc(ut,['no me interesa','no quiero']) && inc(ut,[
+    'a las diez','a las once','a las doce','a la una','a las dos','a las tres',
+    'a las cuatro','a las cinco','a las seis','a las siete','a las ocho','a las nueve',
+    'ma\u00f1ana por la ma\u00f1ana','ma\u00f1ana por la tarde','esta tarde','esta noche',
+    'prefiero a partir de','mejor a las','ll\u00e1mame ma\u00f1ana',
+    'el lunes','el martes','el mi\u00e9rcoles','el jueves','el viernes',
+    'lunes a las','martes a las','esta semana','la semana que viene',
+    'en una hora','dentro de un rato','m\u00e1s tarde hoy','por la tarde me llamas']);
+
+  var rescheduleSoft = !hardNo && !inc(ut,['no me interesa','no quiero','no necesito',
+    'no hace falta','de momento no','nunca','ni hoy ni nunca']) &&
+    inc(ut,['en otro momento','ahora no puedo','ahora no me va','estoy ocupad',
+    'me pillas mal','no puedo hablar ahora','m\u00e1s tarde','ahora me he liado',
+    'en unos d\u00edas','ll\u00e1mame luego','ll\u00e1mame otro d\u00eda',
+    'me pillas trabajando','estoy trabajando','ahora no es buen momento']);
+
+  // ERRORES DE LA IA / FALLOS DE FLUJO (A_REVISAR)
+  var bookingFailed = inc(at,[
+    'problema al intentar agendar','error al agendar','problema t\u00e9cnico con el sistema',
+    'sigo teniendo problemas para reservar','no he podido agendar','ha habido un problema',
+    'parece que hubo un problema al agendar','lamentablemente no he podido',
+    'no pudo procesar','hubo un error al confirmar']);
+
+  var agentProposedDatetime = /\b(lunes|martes|mi\u00e9rcoles|jueves|viernes|hoy|ma\u00f1ana)\b.{0,60}\b(una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|\d{1,2})\b/.test(at);
+  var leadAcceptedTime = dur>90 && agentProposedDatetime && inc(ut,['s\u00ed','vale','perfecto','de acuerdo','me sirve','me viene bien','okey','est\u00e1 bien']);
+
+  var connectionIssue = inc(conv.toLowerCase(),[
+    'se ha cortado','no se oye','no te escucho','no te oigo',
+    'interferencia','se entrecorta','te oigo fatal','no oigo','se corta',
+    'se te corta','se te va la voz','problemas de conexi\u00f3n']);
+
+  var iaConfused = inc(at,[
+    'no te he entendido bien','no entend\u00ed','podr\u00edas repetirlo',
+    '\u00bfpodr\u00edas aclararlo','no he captado','disculpa, no entend\u00ed',
+    '\u00bfa qu\u00e9 te refieres','no estoy seguro de entender']) && dur>60;
+
+  var iaLoop = nAgent>10 && dur<120;
+
+  var wrongName = inc(at,['estoy llamando a','eres t\u00fa']) &&
+    inc(ut,['no soy','no es mi nombre','soy otro','eres t\u00fa who','no, no soy',
+            'no, no, no soy','no me llamo','me llamo']); // IA llamó con nombre incorrecto
+
+  var priceDodged = inc(ut,['cu\u00e1nto cuesta','qu\u00e9 vale','precio','tarifa','cu\u00e1nto cobr\u00e1is']) &&
+    inc(at,['menos que una agencia','no puedo dar precios','en la reuni\u00f3n te explican',
+            'en la reuni\u00f3n lo ver\u00e1s','en la reuni\u00f3n te lo detallo']) &&
+    !bookedConfirmed;
+
+  var askedOtherChannel = !hardNo && inc(ut,[
+    'm\u00e1ndame info','env\u00edame','por correo','prefiero email',
+    'manda un correo','mejor whatsapp','prefiero escrito','por escrito','manda algo escrito']);
+
+  var aiRejected = inc(ut,[
+    'no me gusta hablar con una m\u00e1quina','eres una m\u00e1quina',
+    'hablas como una m\u00e1quina','no quiero hablar con una m\u00e1quina',
+    'es un robot','eres un robot','eres ia','es una ia','eres inteligencia artificial',
+    'esto es una ia','es una grabaci\u00f3n','es algo grabado']);
+
+  var triedToBook = inc(at,['agendemos','agendar la videollamada',
+    'qu\u00e9 horario te viene','hoy a las','ma\u00f1ana a las','propongo horarios',
+    '\u00bfqu\u00e9 d\u00eda y hora','qu\u00e9 d\u00eda te viene bien']);
+
+  var saturated = !hardNo && inc(ut,[
+    'me hab\u00e9is llamado muchas veces','ya me hab\u00e9is llamado',
+    'cuantas veces me llam\u00e1is','no me sigais llamando','no me llames m\u00e1s',
+    'ya me has llamado','me llam\u00e1is mucho','sigues llamando']);
+
+  // ── OPORTUNIDAD PERDIDA ──
+  // Lead mostró interés real — un SDR humano lo habría cerrado
+  if(realInterest) {
+    // Fallo técnico con interés activo
+    if(bookingFailed && leadAcceptedTime)
+      return {status:'OPORTUNIDAD_PERDIDA',opp:'High',potential:'S\u00ed',
+        motivo:'Lead acord\u00f3 hora \u2014 fallo t\u00e9cnico al registrar',
+        iaFail:'Lead acept\u00f3 la cita pero el sistema no pudo confirmarla en el calendario',
+        sdr:'Rellamar urgente: "Acordamos la videollamada, \u00bfte sigue bien el horario?"',
+        signals:extractSignals(conv),
+        mejora:'Bug cr\u00edtico en integraci\u00f3n de calendario \u2014 revisar con ingenieros',conv:conv,dur:dur};
+
+    if(connectionIssue)
+      return {status:'OPORTUNIDAD_PERDIDA',opp:'High',potential:'S\u00ed',
+        motivo:'Fallo t\u00e9cnico con inter\u00e9s demostrado',
+        iaFail:'Corte de audio mientras el lead mostraba inter\u00e9s real; no se ofreci\u00f3 WhatsApp ni email',
+        sdr:'Rellamar: "Se cort\u00f3 antes, ten\u00edas inter\u00e9s. \u00bf2 minutos ahora?"',
+        signals:extractSignals(conv),
+        mejora:'Ante 2 cortes seguidos: ofrecer autom\u00e1ticamente enviar info por WhatsApp',conv:conv,dur:dur};
+
+    if(priceDodged)
+      return {status:'OPORTUNIDAD_PERDIDA',opp:'High',potential:'S\u00ed',
+        motivo:'Precio esquivado \u2014 lead interesado se fue sin respuesta',
+        iaFail:'Lead pregunt\u00f3 precio directamente; IA respondi\u00f3 "menos que una agencia" sin dar cifra \u2014 lead perdi\u00f3 confianza',
+        sdr:'Rellamar con dato concreto: "El plan b\u00e1sico arranca en X\u20ac/mes. \u00bfHablamos 15 min?"',
+        signals:extractSignals(conv),
+        mejora:'Dar rango de precio orientativo cuando preguntan m\u00e1s de una vez',conv:conv,dur:dur};
+
+    if(askedOtherChannel)
+      return {status:'OPORTUNIDAD_PERDIDA',opp:'High',potential:'S\u00ed',
+        motivo:'Prefiri\u00f3 canal escrito \u2014 IA no aprovech\u00f3',
+        iaFail:'Lead pidi\u00f3 info por email/WhatsApp; IA no combin\u00f3 env\u00edo con propuesta de reuni\u00f3n',
+        sdr:'Enviar info + "\u00bfHablamos el jueves a las 11 para resolverlo en 15 min?"',
+        signals:extractSignals(conv),
+        mejora:'Al recibir "mándame info": enviar Y proponer slot en el mismo mensaje',conv:conv,dur:dur};
+
+    if(aiRejected)
+      return {status:'OPORTUNIDAD_PERDIDA',opp:'High',potential:'S\u00ed',
+        motivo:'Rechaz\u00f3 la IA — ten\u00eda inter\u00e9s real en el producto',
+        iaFail:'IA confirm\u00f3 ser m\u00e1quina y el lead cort\u00f3; no se ofreci\u00f3 escalar a SDR humano',
+        sdr:'Rellamar con humano: "Antes te llam\u00f3 nuestra IA, te llamo yo directamente. \u00bf1 minuto?"',
+        signals:extractSignals(conv),
+        mejora:'Ante rechazo a IA: ofrecer immediato escalar a humano antes de que cuelguen',conv:conv,dur:dur};
+
+    if(triedToBook && !bookingFailed)
+      return {status:'OPORTUNIDAD_PERDIDA',opp:'High',potential:'S\u00ed',
+        motivo:'Inter\u00e9s real \u2014 IA no logr\u00f3 cerrar la cita',
+        iaFail:'Lead mostraba inter\u00e9s claro, IA intent\u00f3 agendar pero no confirm\u00f3 d\u00eda y hora concretos',
+        sdr:'Rellamar: "Quer\u00edas ver Plinng. \u00bfMa\u00f1ana a las 10 o el jueves a las 4?" \u2014 dos opciones concretas',
+        signals:extractSignals(conv),
+        mejora:'Con inter\u00e9s confirmado: dar siempre 2 opciones de horario, no preguntar disponibilidad abierta',conv:conv,dur:dur};
+
+    if(rescheduleExplicit)
+      return {status:'OPORTUNIDAD_PERDIDA',opp:'High',potential:'S\u00ed',
+        motivo:'Dio horario concreto \u2014 IA no confirm\u00f3 callback',
+        iaFail:'Lead indic\u00f3 hora espec\u00edfica para ser llamado; IA no lo registr\u00f3 ni confirm\u00f3',
+        sdr:'Llamar exactamente cuando dijo, mencionar que lo anotaste',
+        signals:extractSignals(conv),
+        mejora:'Al recibir hora concreta: confirmar "Te llamo ma\u00f1ana a las X, \u00bfcorrecto?"',conv:conv,dur:dur};
+
+    // Interés pero no llegó a propuesta (IA cualificó bien pero no cerró)
+    return {status:'OPORTUNIDAD_PERDIDA',opp:'Medium',potential:'S\u00ed',
+      motivo:'Lead interesado \u2014 IA no propuso ni intent\u00f3 agendar',
+      iaFail:'Lead mostraba inter\u00e9s activo pero la IA no pas\u00f3 a propuesta de reuni\u00f3n',
+      sdr:'Rellamar: "Hablamos antes sobre Plinng, not\u00e9 que te interesaba. \u00bf15 minutos esta semana?"',
+      signals:extractSignals(conv),
+      mejora:'Cuando el lead responde positivamente a la cualificaci\u00f3n: ir directo a proponer slot',conv:conv,dur:dur};
+  }
+
+  // ── A_REVISAR: error en el flujo / fallo de comunicación ──
+  // (independientemente del interés del lead)
+
+  if(bookingFailed && leadAcceptedTime)
+    return {status:'A_REVISAR',opp:'High',potential:'Dudoso',
+      motivo:'Fallo t\u00e9cnico al registrar la cita',
+      iaFail:'Lead acept\u00f3 horario pero el sistema fall\u00f3 al guardar en calendario',
+      sdr:'Rellamar urgente: "Quedamos en hablar, \u00bfte sigue bien el horario que propuse?"',
+      signals:extractSignals(conv),
+      mejora:'Bug en integraci\u00f3n de calendario \u2014 revisar logs',conv:conv,dur:dur};
+
+  if(iaLoop)
+    return {status:'A_REVISAR',opp:'Low',potential:'Dudoso',
+      motivo:'IA en bucle repetitivo',
+      iaFail:'El agente repiti\u00f3 el mismo mensaje m\u00e1s de 10 veces sin avanzar la conversaci\u00f3n',
+      sdr:'Revisar log completo y rellamar manualmente',signals:[],
+      mejora:'A\u00f1adir l\u00edmite de repetici\u00f3n; tras 3 veces sin respuesta \u00fatil, escalar a humano',conv:conv,dur:dur};
+
+  if(connectionIssue && !hardNo && dur>30)
+    return {status:'A_REVISAR',opp:'Low',potential:'Dudoso',
+      motivo:'Fallo de audio \u2014 conversaci\u00f3n imposible',
+      iaFail:'Cortes de audio impidieron desarrollar la conversaci\u00f3n; IA no ofreci\u00f3 canal alternativo',
+      sdr:'Rellamar en otro horario o desde n\u00famero diferente',signals:[],
+      mejora:'Detectar cortes en <20s y ofrecer autom\u00e1ticamente WhatsApp: "\u00bfte escribo la info?"',conv:conv,dur:dur};
+
+  if(iaConfused)
+    return {status:'A_REVISAR',opp:'Low',potential:'Dudoso',
+      motivo:'IA no entendi\u00f3 al lead \u2014 confusi\u00f3n de flujo',
+      iaFail:'Agente pidi\u00f3 repetir m\u00e1s de 3 veces sin avanzar; el lead perdi\u00f3 la paciencia',
+      sdr:'Rellamar manualmente, sin IA',signals:extractSignals(conv),
+      mejora:'Mejorar detecci\u00f3n de audio deficiente; si no se entiende al lead tras 2 intentos, colgar y rellamar',conv:conv,dur:dur};
+
+  if(wrongName)
+    return {status:'A_REVISAR',opp:'Low',potential:'Dudoso',
+      motivo:'IA llam\u00f3 con nombre incorrecto en el CRM',
+      iaFail:'El nombre en el CRM no coincide con el del lead; rompi\u00f3 la confianza desde el primer segundo',
+      sdr:'Corregir nombre en CRM y rellamar',signals:[],
+      mejora:'Validar nombre antes de llamar; si el lead corrige el nombre, adaptar inmediatamente',conv:conv,dur:dur};
+
+  if(priceDodged && !hardNo)
+    return {status:'A_REVISAR',opp:'Medium',potential:'Dudoso',
+      motivo:'Precio esquivado \u2014 lead se fue sin respuesta',
+      iaFail:'IA evit\u00f3 dar el precio cuando lo preguntaron; el lead no ten\u00eda inter\u00e9s fuerte pero la evasiva cerr\u00f3 la puerta',
+      sdr:'Rellamar con rango de precio orientativo',signals:extractSignals(conv),
+      mejora:'Dar rango de precio cuando preguntan m\u00e1s de una vez',conv:conv,dur:dur};
+
+  if(saturated)
+    return {status:'A_REVISAR',opp:'Low',potential:'Dudoso',
+      motivo:'Lead saturado de llamadas repetidas',
+      iaFail:'IA sigui\u00f3 el script aunque el lead indic\u00f3 haber recibido demasiadas llamadas; no ofreci\u00f3 canal alternativo',
+      sdr:'Enviar WhatsApp con disculpa y propuesta clara; pausar llamadas a este contacto',signals:[],
+      mejora:'Si el lead menciona saturaci\u00f3n: pausar llamadas inmediatamente y cambiar a canal escrito',conv:conv,dur:dur};
+
+  if(rescheduleSoft && !hardNo)
+    return {status:'A_REVISAR',opp:'Low',potential:'Dudoso',
+      motivo:'Interrumpido \u2014 no era buen momento, no propuso alternativa',
+      iaFail:'IA no propuso horario alternativo concreto al recibir "ahora no puedo"',
+      sdr:'Rellamar en franja horaria diferente (tarde si fue ma\u00f1ana, y viceversa)',signals:[],
+      mejora:'Ante "ahora no": siempre proponer horario concreto: "\u00bfTe llamo esta tarde a las 5?"',conv:conv,dur:dur};
+
+  if(aiRejected && !hardNo)
+    return {status:'A_REVISAR',opp:'Low',potential:'Dudoso',
+      motivo:'Rechaz\u00f3 hablar con IA \u2014 no se ofreci\u00f3 alternativa humana',
+      iaFail:'Lead no quiso continuar al saber que era IA; la IA no ofreci\u00f3 escalar a un SDR humano',
+      sdr:'Rellamar con SDR humano pres\u00e1ndose como persona desde el inicio',signals:[],
+      mejora:'Cuando el lead pregunta si es IA: ofrecer immediato "te pongo con un especialista"',conv:conv,dur:dur};
+
+  if(askedOtherChannel && !hardNo)
+    return {status:'A_REVISAR',opp:'Low',potential:'Dudoso',
+      motivo:'Prefiri\u00f3 canal escrito \u2014 IA no sigui\u00f3',
+      iaFail:'Lead pidi\u00f3 info por email o WhatsApp; IA no envi\u00f3 ni propuso llamada de seguimiento',
+      sdr:'Enviar info por el canal solicitado + proponer slot de llamada',signals:[],
+      mejora:'Cuando pidan info escrita: enviar Y proponer cita en el mismo mensaje',conv:conv,dur:dur};
+
+  // ── SIN INTERÉS ──
+  if(hardNo) {
+    var noNegocio=inc(ut,['no tengo negocio','busco trabajo','no tengo ning\u00fan negocio','no tengo nada','influencer','no tiene negocio']);
+    // Strong explicit rejection signals = RECHAZO_CLARO (separate from mild disinterest)
+    var strongRejection=inc(ut,[
+      'no me llam\u00e9is m\u00e1s','no me llames m\u00e1s','no volv\u00e1is a llamar','no quiero que me llam\u00e9is',
+      'borradme de vuestra lista','quitadme de vuestra lista','me hab\u00e9is llamado muchas veces y no me interesa',
+      'os he dicho que no','ya os he dicho que no','ya te he dicho que no',
+      'ni hoy ni nunca','jam\u00e1s','no me interesa nada de lo que of',
+      'me voy a la mierda','voy a denunciar','llamada no deseada'
+    ]);
+    if(strongRejection || noNegocio)
+      return {status:'RECHAZO_CLARO',opp:'Low',potential:'No',
+        motivo:noNegocio?'Sin negocio activo \u2014 lead mal cualificado':'Rechazo firme al producto o al contacto',
+        iaFail:noNegocio?'Lead no tiene negocio; no deberia haber llegado al outreach':'N/A',
+        sdr:noNegocio?'Descalificar en CRM \u2014 no es ICP':'No rellamar bajo ning\u00fan concepto. Marcar DNC.',
+        signals:[],
+        mejora:noNegocio?'Mejorar filtros de cualificaci\u00f3n previa al outreach':'Respetar el DNC; demasiadas llamadas queman la marca',
+        conv:conv,dur:dur};
+    return {status:'SIN_INTERES',opp:'Low',potential:'No',
+      motivo:'Rechazo directo sin engagement',iaFail:'N/A',
+      sdr:'No rellamar. Actualizar CRM.',signals:[],
+      mejora:'Mejorar apertura: los primeros 15 segundos determinan si el lead escucha',conv:conv,dur:dur};
+  }
+
+  return {status:'SIN_INTERES',opp:'Low',potential:'No',
+    motivo:'Sin engagement \u2014 conversaci\u00f3n muy corta o sin se\u00f1al de inter\u00e9s',iaFail:'N/A',
+    sdr:'No rellamar sin nueva informaci\u00f3n',signals:[],
+    mejora:'Mejorar apertura: los primeros 15 segundos determinan si el lead escucha',conv:conv,dur:dur};
+}
+
+function parseContact(str) {
+  str = str || '';
+  var m = str.match(/^(.+?)\s*\(([^)]+@[^)]+)\)$/);
+  if(m) return {name: m[1].trim(), email: m[2].trim()};
+  return {name: str, email: ''};
+}
+
+function processCSV(rows, filename) {
+  setProgress(10, 'Analizando '+rows.length+' llamadas...');
+  var contactGroups = {};
+  var total = rows.length;
+
+  for(var i=0; i<total; i++) {
+    if(i % 200 === 0) setProgress(10 + Math.floor(i/total*70), 'Analizando llamada '+(i+1)+' de '+total+'...');
+    var row = rows[i];
+    var cid = String(row['Associated Contact IDs']||'0');
+    var result = analyzeCall(row);
+    var cp = parseContact(row['Associated Contact']);
+    var call = {
+      date: (row['Fecha de actividad']||'').substring(0,16),
+      dur: result.dur,
+      status: result.status,
+      opp: result.opp,
+      motivo: result.motivo,
+      iaFail: result.iaFail,
+      sdr: result.sdr,
+      signals: result.signals,
+      hsCallLink: 'https://app.hubspot.com/activities/'+(row['ID del objeto']||''),
+      elLink: (row['Notas de la llamada']||'').match(/https:\/\/elevenlabs\.io[^\s\n]+/)?
+               row['Notas de la llamada'].match(/https:\/\/elevenlabs\.io[^\s\n]+/)[0]:'',
+      conv: result.conv.substring(0,600),
+      contact: cp.name.substring(0,50),
+      email: cp.email.substring(0,60),
+      company: String(row['Associated Company']||'').substring(0,50),
+      hsContactLink: 'https://app.hubspot.com/contacts/'+cid,
+    };
+    if(!contactGroups[cid]) contactGroups[cid] = [];
+    contactGroups[cid].push(call);
+  }
+
+  setProgress(80, 'Agrupando contactos...');
+
+  // Build contact records
+  var contacts = [];
+  for(var cid in contactGroups) {
+    var calls = contactGroups[cid];
+    calls.sort(function(a,b){ return b.date > a.date ? 1 : b.date < a.date ? -1 : 0; });
+    var nCalls = calls.length;
+    var nCont = 0;
+    for(var j=0;j<calls.length;j++) if(calls[j].status==='CONTESTADOR') nCont++;
+
+    // Best status
+    var best = calls.slice().sort(function(a,b){
+      var sd=(SO[a.status]||9)-(SO[b.status]||9);
+      if(sd!==0)return sd;
+      return (OO[a.opp]||9)-(OO[b.opp]||9);
+    })[0];
+
+    contacts.push({
+      contactId: cid,
+      contact: calls[0].contact,
+      email: calls[0].email,
+      company: calls[0].company,
+      nCalls: nCalls,
+      nContestador: nCont,
+      bestStatus: best.status,
+      bestOpp: best.opp,
+      bestPotential: best.potential,
+      bestMotivo: best.motivo,
+      bestSdr: best.sdr,
+      bestMejora: best.mejora,
+      bestSignals: best.signals,
+      hsContactLink: calls[0].hsContactLink,
+      lastDate: calls[0].date.substring(0,10),
+      calls: calls,
+    });
+  }
+
+  // Sort by last call date desc
+  contacts.sort(function(a,b){
+    return b.lastDate > a.lastDate ? 1 : b.lastDate < a.lastDate ? -1 : 0;
+  });
+
+  setProgress(95, 'Preparando dashboard...');
+
+  // Stats
+  var statusCounts = {};
+  contacts.forEach(function(c){ statusCounts[c.bestStatus] = (statusCounts[c.bestStatus]||0)+1; });
+  var stats = {
+    total_calls: total,
+    total_contacts: contacts.length,
+    agendada: statusCounts['AGENDADA']||0,
+    oportunidad: statusCounts['OPORTUNIDAD_PERDIDA']||0,
+    a_revisar: statusCounts['A_REVISAR']||0,
+    sin_interes: statusCounts['SIN_INTERES']||0,
+    sin_respuesta: statusCounts['SIN_RESPUESTA']||0,
+    contestador: statusCounts['CONTESTADOR']||0,
+    multi_call: contacts.filter(function(c){return c.nCalls>=2;}).length,
+    max_calls: Math.max.apply(null, contacts.map(function(c){return c.nCalls;})),
+  };
+
+  setProgress(100, 'Listo');
+  setTimeout(function(){ showDashboard(contacts, stats, filename); }, 300);
+}
+
+// ═══════════════════════════════════════════════════════
+// UI
+// ═══════════════════════════════════════════════════════
+
+var CONTACTS = [], STATS = {}, filt = 'all';
+
+function tx(el,s){ el.textContent = String(s||''); }
+function mk(t){ return document.createElement(t); }
+function mkTx(t,s){ var el=mk(t); tx(el,s); return el; }
+
+function setProgress(pct, label) {
+  document.getElementById('progress-bar').style.width = pct+'%';
+  document.getElementById('progress-label').textContent = pct+'%';
+  document.getElementById('progress-sub').textContent = label;
+}
+
+function showScreen(id) {
+  ['upload-screen','progress-screen','dashboard'].forEach(function(s){
+    var el = document.getElementById(s);
+    el.style.display = s===id ? (s==='upload-screen'||s==='progress-screen'?'flex':'block') : 'none';
+  });
+}
+
+function showDashboard(contacts, stats, filename) {
+  CONTACTS = contacts;
+  STATS = stats;
+  document.getElementById('hdr-badge').textContent = filename || 'IA Llamadas';
+  document.getElementById('file-info').textContent = stats.total_calls+' llamadas · '+stats.total_contacts+' contactos';
+  renderStats();
+  render();
+  showScreen('dashboard');
+}
+
+function filterCases() {
+  var q = document.getElementById('srch').value.toLowerCase();
+  return CONTACTS.filter(function(c){
+    var ms = !q || c.contact.toLowerCase().indexOf(q)>=0 || c.company.toLowerCase().indexOf(q)>=0 || c.email.toLowerCase().indexOf(q)>=0;
+    var mf = filt==='all' || c.bestStatus===filt || (filt==='high'&&c.bestOpp==='High') || (filt==='multi'&&c.nCalls>=3);
+    return ms && mf;
+  });
+}
+
+function makeCallItem(ca) {
+  var div=mk('div'); div.className='call-item';
+  var hdr=mk('div'); hdr.className='call-item-header';
+  var dt=mkTx('span',ca.date); dt.className='call-date'; hdr.appendChild(dt);
+  var dr=mkTx('span',ca.dur+'s'); dr.className='call-dur'; hdr.appendChild(dr);
+  var sb=mkTx('span',ca.status.split('_').join(' ')); sb.className='sb '+ca.status; hdr.appendChild(sb);
+  if(ca.opp&&ca.opp!=='Low'){var op=mkTx('span',ca.opp); op.className='opp '+ca.opp; hdr.appendChild(op);}
+  var lk=mk('span'); lk.style.cssText='display:flex;gap:5px;margin-left:auto';
+  var ah=mk('a'); ah.href=ca.hsCallLink; ah.target='_blank'; ah.className='alb lhs'; tx(ah,'HubSpot'); lk.appendChild(ah);
+  if(ca.elLink){var ae=mk('a'); ae.href=ca.elLink; ae.target='_blank'; ae.className='alb lel'; tx(ae,'Llamada'); lk.appendChild(ae);}
+  hdr.appendChild(lk); div.appendChild(hdr);
+  if(ca.status!=='CONTESTADOR'&&ca.motivo&&ca.motivo!=='Reunion confirmada'&&ca.motivo!=='Sin engagement'&&ca.motivo!=='Rechazo explicito'&&ca.motivo!=='Lead sin negocio'){
+    var mt=mkTx('div',ca.motivo); mt.style.cssText='font-size:11px;color:#a0aec0;margin-bottom:4px'; div.appendChild(mt);
+  }
+  if((ca.status==='OPORTUNIDAD_PERDIDA'||ca.status==='A_REVISAR')&&ca.iaFail&&ca.iaFail!=='N/A'){
+    var fb=mkTx('div',ca.iaFail); fb.className='fail-box'; div.appendChild(fb);
+  }
+  if(ca.signals&&ca.signals.length){
+    var sd=mk('div'); sd.style.marginBottom='4px';
+    ca.signals.forEach(function(s){var sg=mkTx('span',s);sg.className='sig';sd.appendChild(sg);}); div.appendChild(sd);
+  }
+  if(ca.conv&&ca.status!=='CONTESTADOR'){
+    var prev=mkTx('div',ca.conv.substring(0,120)+(ca.conv.length>120?'..':'')); prev.className='cprev'; div.appendChild(prev);
+    if(ca.conv.length>120){
+      var btn=mkTx('button','Ver transcripcion'); btn.className='ctbtn'; div.appendChild(btn);
+      var pre=mkTx('pre',ca.conv); pre.className='cful'; pre.style.display='none'; div.appendChild(pre);
+    }
+  }
+  return div;
+}
+
+function makeRow(c) {
+  var rc={OPORTUNIDAD_PERDIDA:'rc',A_REVISAR:'rw',AGENDADA:'rs',CONTESTADOR:'rtc'}[c.bestStatus]||'rn';
+  var tr=mk('tr'); tr.className='contact-row '+rc;
+
+  var td1=mk('td');
+  mkTx('div',c.contact).className='cn2'; td1.appendChild(document.querySelector('.cn2')||mkTx('div',c.contact));
+  var n=mk('div'); n.className='cn2'; tx(n,c.contact); td1.appendChild(n);
+  var em=mk('div'); em.className='ce'; tx(em,c.email); td1.appendChild(em);
+  var co=mk('div'); co.className='cco'; tx(co,c.company); td1.appendChild(co);
+  var ld=mk('div'); ld.className='cd'; tx(ld,'Ultima: '+c.lastDate); td1.appendChild(ld);
+  tr.appendChild(td1);
+
+  var td2=mk('td');
+  var pill=mkTx('span',c.nCalls+' intento'+(c.nCalls!==1?'s':''));
+  pill.className='attempts-pill '+(c.nCalls>=4?'a4':c.nCalls===3?'a3':c.nCalls===2?'a2':'a1'); td2.appendChild(pill);
+  if(c.nContestador>0){var nct=mkTx('div',c.nContestador+' contestador'+(c.nContestador!==1?'es':'')); nct.className='nc-tag'; td2.appendChild(nct);}
+  var dots=mk('div'); dots.className='attempts-mini';
+  for(var i=c.calls.length-1;i>=0;i--){
+    var wrap=mk('span'); wrap.style.cssText='display:flex;flex-direction:column;align-items:center;gap:1px';
+    var d=mk('span'); d.className='dot '+c.calls[i].status; wrap.appendChild(d);
+    var dl=mkTx('span',(c.calls[i].date||'').substring(5,10)); dl.style.cssText='font-size:9px;color:#4a5568'; wrap.appendChild(dl);
+    dots.appendChild(wrap);
+  }
+  td2.appendChild(dots); tr.appendChild(td2);
+
+  var td3=mk('td');
+  var sb=mkTx('span',c.bestStatus.split('_').join(' ')); sb.className='sb '+c.bestStatus; td3.appendChild(sb);
+  td3.appendChild(mk('br'));
+  var op=mkTx('span',c.bestOpp); op.className='opp '+c.bestOpp; td3.appendChild(op);
+  tr.appendChild(td3);
+
+  var td4=mk('td');
+  if(c.bestSdr){var sb2=mkTx('div',c.bestSdr); sb2.className='sdr-box '+c.bestStatus; td4.appendChild(sb2);}
+  if(c.bestMejora&&c.bestMejora!=='No rellamar'){var mj=mk('div');mj.className='mejbox';mj.textContent='Mejora: '+c.bestMejora;td4.appendChild(mj);}
+  tr.appendChild(td4);
+
+  var td5=mk('td');
+  if(c.calls.length>0&&c.calls[0].conv&&c.calls[0].status!=='CONTESTADOR'){
+    var prev=mkTx('div',c.calls[0].conv.substring(0,100)+(c.calls[0].conv.length>100?'...':'')); prev.className='cprev'; td5.appendChild(prev);
+  }
+  var expBtn=mkTx('button','Ver llamadas ▼'); expBtn.className='expand-btn'; td5.appendChild(expBtn);
+  tr.appendChild(td5);
+
+  var td6=mk('td');
+  var ac=mk('a'); ac.href=c.hsContactLink; ac.target='_blank'; ac.className='alb lct'; tx(ac,'Contacto'); td6.appendChild(ac);
+  tr.appendChild(td6);
+
+  var tr2=mk('tr'); tr2.className='call-detail-row hidden';
+  var td7=mk('td'); td7.colSpan=6;
+  var inner=mk('div'); inner.className='call-detail-inner';
+  c.calls.forEach(function(ca){ inner.appendChild(makeCallItem(ca)); });
+  td7.appendChild(inner); tr2.appendChild(td7);
+
+  return [tr, tr2];
+}
+
+function render() {
+  var cases = filterCases();
+  var tb = document.getElementById('tbody');
+  var em = document.getElementById('empty');
+  document.getElementById('clbl').textContent = cases.length+' contactos';
+  tb.innerHTML = '';
+  if(!cases.length){ em.style.display='block'; return; }
+  em.style.display='none';
+  var frag = document.createDocumentFragment();
+  cases.forEach(function(c){ var rows=makeRow(c); frag.appendChild(rows[0]); frag.appendChild(rows[1]); });
+  tb.appendChild(frag);
+}
+
+function renderStats() {
+  var items = [
+    {l:'Total llamadas',v:STATS.total_calls,c:'cn',f:'all',ss:STATS.total_contacts+' contactos'},
+    {l:'Agendadas',v:STATS.agendada,c:'cv',f:'AGENDADA',ss:'contactos'},
+    {l:'Oportunidades perdidas',v:STATS.oportunidad,c:'cc',f:'OPORTUNIDAD_PERDIDA',ss:'contactos'},
+    {l:'A revisar',v:STATS.a_revisar,c:'cw',f:'A_REVISAR',ss:'contactos'},
+    {l:'Contestador',v:STATS.contestador,c:'ct',f:'CONTESTADOR',ss:'de '+STATS.total_contacts+' contactos'},
+    {l:'3+ intentos',v:STATS.multi_call,c:'cp',f:'multi',ss:'max '+STATS.max_calls+' intentos'},
+    {l:'Rechazo claro',v:STATS.rechazo_claro,c:'cn',f:'RECHAZO_CLARO',ss:'DNC o sin negocio'},
+    {l:'Sin respuesta',v:STATS.sin_respuesta,c:'cn',f:'SIN_RESPUESTA',ss:'contactos'},
+  ];
+  var container = document.getElementById('stats');
+  container.innerHTML = '';
+  items.forEach(function(s){
+    var div=mk('div'); div.className='sc '+s.c; div.setAttribute('data-f',s.f);
+    var lbl=mkTx('div',s.l); lbl.className='sl'; div.appendChild(lbl);
+    var val=mkTx('div',String(s.v)); val.className='sv'; div.appendChild(val);
+    var sub=mkTx('div',s.ss); sub.className='ss'; div.appendChild(sub);
+    container.appendChild(div);
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+// EVENT LISTENERS
+// ═══════════════════════════════════════════════════════
+
+document.getElementById('upload-btn').addEventListener('click', function(){
+  document.getElementById('file-input').click();
+});
+
+document.getElementById('file-input').addEventListener('change', function(e){
+  if(e.target.files && e.target.files[0]) loadFile(e.target.files[0]);
+});
+
+var dropZone = document.getElementById('drop-zone');
+dropZone.addEventListener('dragover', function(e){ e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', function(){ dropZone.classList.remove('dragover'); });
+dropZone.addEventListener('drop', function(e){
+  e.preventDefault(); dropZone.classList.remove('dragover');
+  if(e.dataTransfer.files && e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+});
+
+document.getElementById('reload-btn').addEventListener('click', function(){
+  document.getElementById('file-input').value = '';
+  CONTACTS = []; STATS = {}; filt = 'all';
+  showScreen('upload-screen');
+});
+
+document.getElementById('stats').addEventListener('click', function(e){
+  var sc = e.target.closest('.sc');
+  if(!sc) return;
+  filt = sc.getAttribute('data-f');
+  document.querySelectorAll('.fb').forEach(function(b){ b.classList.remove('act'); });
+  document.querySelectorAll('.sc').forEach(function(c){ c.classList.remove('active'); });
+  sc.classList.add('active');
+  render();
+});
+
+document.querySelectorAll('.fb').forEach(function(b){
+  b.addEventListener('click', function(){
+    filt = this.getAttribute('data-f');
+    document.querySelectorAll('.fb').forEach(function(x){ x.classList.remove('act'); });
+    document.querySelectorAll('.sc').forEach(function(x){ x.classList.remove('active'); });
+    this.classList.add('act');
+    render();
+  });
+});
+
+document.getElementById('srch').addEventListener('input', render);
+
+document.getElementById('tbody').addEventListener('click', function(e){
+  var ctbtn = e.target.closest('.ctbtn');
+  if(ctbtn){
+    e.stopPropagation();
+    var pre = ctbtn.nextElementSibling;
+    if(!pre) return;
+    if(pre.style.display==='block'){ pre.style.display='none'; tx(ctbtn,'Ver transcripcion'); }
+    else { pre.style.display='block'; tx(ctbtn,'Ocultar'); }
+    return;
+  }
+  var row = e.target.closest('tr.contact-row');
+  if(row){
+    var detail = row.nextElementSibling;
+    if(detail && detail.classList.contains('call-detail-row')){
+      detail.classList.toggle('hidden');
+      var btn = row.querySelector('.expand-btn');
+      if(btn) tx(btn, detail.classList.contains('hidden') ? 'Ver llamadas ▼' : 'Ocultar ▲');
+    }
+  }
+});
+
+function loadFile(file) {
+  if(!file.name.endsWith('.csv')){ alert('Por favor carga un archivo .csv'); return; }
+  showScreen('progress-screen');
+  setProgress(5, 'Leyendo archivo...');
+  Papa.parse(file, {
+    header: true,
+    skipEmptyLines: true,
+    complete: function(results){
+      if(!results.data || results.data.length === 0){
+        alert('El archivo CSV parece estar vacío o mal formateado.');
+        showScreen('upload-screen'); return;
+      }
+      // Use setTimeout to let UI update before heavy processing
+      setTimeout(function(){ processCSV(results.data, file.name); }, 50);
+    },
+    error: function(err){
+      alert('Error leyendo el CSV: '+err.message);
+      showScreen('upload-screen');
+    }
+  });
+}
+
+
+</script>
+
+
+</body>
+</html>
